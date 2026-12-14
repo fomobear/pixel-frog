@@ -1,0 +1,248 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>黑臉青蛙 · 像素動畫展示</title>
+<style>
+  :root { --bg:#0f1512; --panel:#18211c; --line:#2c3a31; --text:#e8efe9; --muted:#93a59a; --accent:#e8cfa8; --on:#3cc850; }
+  * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  body { margin:0; background:var(--bg); color:var(--text); font-family:"PingFang TC","Noto Sans TC",system-ui,sans-serif; }
+  header { padding:14px 18px; display:flex; align-items:center; gap:12px; border-bottom:1px solid var(--line); }
+  header h1 { font-size:18px; margin:0; }
+  header span { color:var(--muted); font-size:13px; }
+  .tabs { display:flex; gap:6px; padding:12px 18px 0; }
+  .tab { padding:8px 14px; border:1px solid var(--line); border-radius:10px 10px 0 0; background:var(--panel); color:var(--muted); cursor:pointer; font-size:14px; }
+  .tab.on { color:var(--text); border-bottom-color:var(--panel); background:#1f2a23; }
+  main { padding:0 18px 18px; }
+  .view { display:none; background:#1f2a23; border:1px solid var(--line); border-radius:0 12px 12px 12px; padding:16px; }
+  .view.on { display:block; }
+  .row { display:flex; flex-wrap:wrap; gap:16px; }
+  .stage { flex:1 1 340px; min-height:340px; display:flex; align-items:center; justify-content:center; border-radius:12px;
+           background: radial-gradient(circle at 50% 60%, #4f8f57 0, #3c7444 60%, #305f37 100%); position:relative; }
+  .stage canvas { image-rendering:pixelated; }
+  .side { flex:1 1 300px; display:flex; flex-direction:column; gap:14px; }
+  .group h3 { margin:0 0 8px; font-size:13px; color:var(--muted); font-weight:600; }
+  .btns { display:flex; flex-wrap:wrap; gap:6px; }
+  button.b { background:var(--panel); color:var(--text); border:1px solid var(--line); border-radius:8px; padding:7px 11px; font-size:14px; cursor:pointer; font-family:inherit; }
+  button.b.on { border-color:var(--on); color:#fff; background:#234b2c; }
+  button.b:disabled { opacity:.35; cursor:default; }
+  .compass { display:grid; grid-template-columns:repeat(3,52px); grid-template-rows:repeat(3,52px); gap:6px; }
+  .compass button { width:52px; height:52px; font-size:18px; padding:0; }
+  .compass .mid { display:flex; align-items:center; justify-content:center; font-size:12px; color:var(--muted); }
+  input[type=range] { width:100%; accent-color:var(--on); }
+  .hint { color:var(--muted); font-size:12px; line-height:1.6; }
+  /* 草地 */
+  #field { position:relative; width:100%; height:min(62vh,560px); border-radius:12px; overflow:hidden; touch-action:none;
+           background-color:#3f7a47;
+           background-image: radial-gradient(#4a8a53 2px, transparent 2px), radial-gradient(#36693d 2px, transparent 2px);
+           background-size: 32px 32px, 32px 32px; background-position: 0 0, 16px 16px; }
+  #hero { position:absolute; image-rendering:pixelated; }
+  #shadow { position:absolute; background:rgba(0,0,0,.22); border-radius:50%; }
+  .pad { position:absolute; right:14px; bottom:14px; display:grid; grid-template-columns:repeat(3,56px); grid-template-rows:repeat(3,56px); gap:6px; opacity:.92; }
+  .pad button { width:56px; height:56px; border-radius:12px; background:rgba(16,24,19,.75); border:1px solid rgba(255,255,255,.18); color:#fff; font-size:20px; touch-action:none; user-select:none; }
+  .pad button.active { background:rgba(60,200,80,.55); }
+  .pad .run { font-size:13px; }
+  .fieldbar { display:flex; gap:8px; flex-wrap:wrap; margin-bottom:10px; align-items:center; }
+  @media (max-width:600px){ .compass{grid-template-columns:repeat(3,46px);grid-template-rows:repeat(3,46px);} .compass button{width:46px;height:46px;} }
+</style>
+</head>
+<body>
+<header><h1>黑臉青蛙 · 像素動畫展示</h1><span id="sub"></span></header>
+<div class="tabs">
+  <div class="tab on" data-v="show">動作展示</div>
+  <div class="tab" data-v="walk">草地自由走</div>
+</div>
+<main>
+  <section class="view on" id="v-show">
+    <div class="row">
+      <div class="stage"><canvas id="cv" width="320" height="320"></canvas></div>
+      <div class="side">
+        <div class="group"><h3>視角</h3><div class="btns" id="persp"></div></div>
+        <div class="group"><h3>方向（也可用鍵盤方向鍵）</h3>
+          <div class="row" style="gap:12px;align-items:center">
+            <div class="compass" id="compass"></div>
+            <div class="btns" style="flex-direction:column">
+              <button class="b" id="rotL">↺ 向左轉</button>
+              <button class="b" id="rotR">↻ 向右轉</button>
+              <button class="b" id="spin">🔄 自動旋轉</button>
+            </div>
+          </div>
+        </div>
+        <div class="group"><h3>基本動作</h3><div class="btns" id="cycles"></div></div>
+        <div class="group"><h3>日常動作</h3><div class="btns" id="acts"></div></div>
+        <div class="group"><h3>速度 <span id="fpsv"></span></h3><input type="range" id="fps" min="2" max="20" value="9"></div>
+        <div class="hint" id="note"></div>
+      </div>
+    </div>
+  </section>
+  <section class="view" id="v-walk">
+    <div class="fieldbar">
+      <button class="b on" id="m4">4 方向</button><button class="b" id="m8">8 方向</button>
+      <button class="b" id="runT">跑步：關</button>
+      <span class="hint">電腦：WASD 或方向鍵移動，按住 Shift 跑步。手機：右下角按鈕。</span>
+    </div>
+    <div id="field"><div id="shadow"></div><canvas id="hero" width="64" height="64"></canvas>
+      <div class="pad" id="pad"></div>
+    </div>
+  </section>
+</main>
+<script>
+const M = window.MANIFEST || null;
+const DIRS8 = ['S','SE','E','NE','N','NW','W','SW'];
+const DIRS4 = ['S','E','N','W'];
+const LABEL = {S:'下',SE:'右下',E:'右',NE:'右上',N:'上',NW:'左上',W:'左',SW:'左下'};
+const ARROW = {S:'↓',SE:'↘',E:'→',NE:'↗',N:'↑',NW:'↖',W:'←',SW:'↙'};
+const MIRROR = {W:'E',SW:'SE',NW:'NE'};
+const CYC = {idle:'站立', walk:'走路', run:'跑步'};
+const imgCache = {};
+function img(src){ if(!imgCache[src]){ const i=new Image(); i.src=src; imgCache[src]=i; } return imgCache[src]; }
+
+let man;
+fetch('sprites/manifest.json').then(r=>r.json()).then(j=>{ man=j; init(); });
+
+// 取得某動作某方向的影格來源：{src, frames, cell, flip}
+function sheetFor(persp, cycle, dir){
+  let d=dir, flip=false;
+  if (MIRROR[d]) { d=MIRROR[d]; flip=true; }
+  const src=`sprites/frog_${persp}_${cycle}_${d}_2x4.png`;
+  if (!man.base.includes(src.slice(8))) return null;
+  return {src, frames:8, cell:64, flip};
+}
+function actFor(id, dir){
+  const a=man.acts.find(x=>x.id===id); if(!a) return null;
+  // 日常動作只有 SE（右下）與 NE（右上），左側鏡像；其他方向就近
+  const near = {S:'SE',SE:'SE',E:'SE',SW:'SW',W:'SW',NE:'NE',N:'NE',NW:'NW'}[dir];
+  let d=near, flip=false;
+  if (d==='SW'){ d='SE'; flip=true; } if (d==='NW'){ d='NE'; flip=true; }
+  if (d==='NE' && !a.ne){ d='SE'; }
+  return {src:`sprites/act_${id}_${d}.png`, frames:4, cell:a.cell, flip, label:a.label};
+}
+
+// ---------- 展示 ----------
+const st = { persp:'iso8', dir:'S', mode:'cycle', cycle:'walk', act:null, fps:9, spin:false };
+function dirsOf(p){ return p==='iso8'?DIRS8:DIRS4; }
+function init(){
+  document.getElementById('sub').textContent = `${man.base.length} 組基本動畫 · ${man.acts.length} 個日常動作`;
+  const P=document.getElementById('persp');
+  [['topdown4','4 方向（俯視）'],['iso8','8 方向（斜視）']].forEach(([k,t])=>{ const b=btn(t,()=>{st.persp=k; if(!dirsOf(k).includes(st.dir)) st.dir='S'; render();}); b.dataset.k=k; P.appendChild(b); });
+  const C=document.getElementById('cycles');
+  Object.entries(CYC).forEach(([k,t])=>{ const b=btn(t,()=>{st.mode='cycle'; st.cycle=k; render();}); b.dataset.k=k; C.appendChild(b); });
+  const A=document.getElementById('acts');
+  man.acts.forEach(a=>{ const b=btn(a.label,()=>{st.mode='act'; st.act=a.id; render();}); b.dataset.k=a.id; A.appendChild(b); });
+  const G=document.getElementById('compass');
+  ['NW','N','NE','W','','E','SW','S','SE'].forEach(d=>{
+    if(!d){ const m=document.createElement('div'); m.className='mid'; m.id='dirlabel'; G.appendChild(m); return; }
+    const b=btn(ARROW[d],()=>{st.dir=d; render();}); b.dataset.k=d; b.title=LABEL[d]; G.appendChild(b);
+  });
+  document.getElementById('rotL').onclick=()=>rot(1);
+  document.getElementById('rotR').onclick=()=>rot(-1);
+  document.getElementById('spin').onclick=()=>{ st.spin=!st.spin; render(); };
+  const F=document.getElementById('fps'); F.oninput=()=>{st.fps=+F.value; render();};
+  document.querySelectorAll('.tab').forEach(t=>t.onclick=()=>{
+    document.querySelectorAll('.tab').forEach(x=>x.classList.toggle('on',x===t));
+    document.querySelectorAll('.view').forEach(v=>v.classList.toggle('on',v.id==='v-'+t.dataset.v));
+    if(t.dataset.v==='walk') placeHero();
+  });
+  // 預載
+  man.base.forEach(f=>img('sprites/'+f)); man.acts.forEach(a=>{ img(`sprites/act_${a.id}_SE.png`); if(a.ne) img(`sprites/act_${a.id}_NE.png`); });
+  initField(); render(); requestAnimationFrame(loop);
+}
+function btn(t,fn){ const b=document.createElement('button'); b.className='b'; b.textContent=t; b.onclick=fn; return b; }
+function rot(step){ const ds=dirsOf(st.persp); const i=ds.indexOf(st.dir); st.dir=ds[(i+step+ds.length)%ds.length]; render(); }
+let spinT=0;
+function render(){
+  const ds=dirsOf(st.persp);
+  document.querySelectorAll('#persp .b').forEach(b=>b.classList.toggle('on',b.dataset.k===st.persp));
+  document.querySelectorAll('#cycles .b').forEach(b=>b.classList.toggle('on',st.mode==='cycle'&&b.dataset.k===st.cycle));
+  document.querySelectorAll('#acts .b').forEach(b=>b.classList.toggle('on',st.mode==='act'&&b.dataset.k===st.act));
+  document.querySelectorAll('#compass .b').forEach(b=>{ b.classList.toggle('on',b.dataset.k===st.dir); b.disabled = st.mode==='cycle' && !ds.includes(b.dataset.k); });
+  document.getElementById('spin').classList.toggle('on',st.spin);
+  document.getElementById('dirlabel').textContent=LABEL[st.dir];
+  document.getElementById('fpsv').textContent=`每秒 ${st.fps} 格`;
+  const note = st.mode==='act'
+    ? '日常動作只畫了「右下」和「右上」兩個方向（左邊是鏡像），其他方向會用最接近的。'
+    : (st.persp==='iso8' ? '8 方向：左側三個方向是右側的鏡像。' : '4 方向：往左是往右的鏡像。');
+  document.getElementById('note').textContent=note;
+}
+document.addEventListener('keydown',e=>{
+  if(!document.getElementById('v-show').classList.contains('on')) return;
+  if(e.key==='ArrowLeft'){ rot(1); e.preventDefault(); } if(e.key==='ArrowRight'){ rot(-1); e.preventDefault(); }
+});
+let last=0, frame=0, acc=0;
+function drawSheet(ctx, sh, f, W, H){
+  if(!sh) return; const im=img(sh.src); if(!im.complete||!im.naturalWidth) return;
+  const s=Math.floor(Math.min(W,H)/sh.cell*0.9);
+  const dw=sh.cell*s, dh=sh.cell*s, x=(W-dw)/2, y=(H-dh)/2;
+  ctx.save(); ctx.imageSmoothingEnabled=false;
+  ctx.fillStyle='rgba(0,0,0,.22)'; ctx.beginPath(); ctx.ellipse(W/2, y+dh*0.93, dw*0.2, dw*0.05, 0, 0, Math.PI*2); ctx.fill();
+  if(sh.flip){ ctx.translate(W,0); ctx.scale(-1,1); }
+  ctx.drawImage(im, (f%sh.frames)*sh.cell, 0, sh.cell, sh.cell, sh.flip?W-x-dw:x, y, dw, dh);
+  ctx.restore();
+}
+function loop(t){
+  const dt=(t-last)/1000; last=t; acc+=dt;
+  const step=1/(st.fps||9);
+  while(acc>step){ acc-=step; frame++; }
+  if(st.spin){ spinT+=dt; if(spinT>1.2){ spinT=0; rot(-1); } }
+  const cv=document.getElementById('cv'); const box=cv.parentElement.getBoundingClientRect();
+  const sz=Math.max(200,Math.min(box.width-20, 420)); if(cv.width!==sz){ cv.width=sz; cv.height=sz; }
+  const ctx=cv.getContext('2d'); ctx.clearRect(0,0,cv.width,cv.height);
+  const sh = st.mode==='act' ? actFor(st.act, st.dir) : sheetFor(st.persp, st.cycle, st.dir);
+  drawSheet(ctx, sh, frame, cv.width, cv.height);
+  fieldTick(dt);
+  requestAnimationFrame(loop);
+}
+
+// ---------- 草地自由走 ----------
+const fl = { mode:'topdown4', x:0, y:0, dir:'S', keys:new Set(), pad:new Set(), run:false, shift:false, f:0, acc:0, placed:false };
+const SCALE=3, SPEED=90;
+function initField(){
+  const pad=document.getElementById('pad');
+  const layout=[['NW','↖'],['N','↑'],['NE','↗'],['W','←'],['RUN','跑'],['E','→'],['SW','↙'],['S','↓'],['SE','↘']];
+  layout.forEach(([k,t])=>{
+    const b=document.createElement('button'); b.textContent=t; b.dataset.k=k; if(k==='RUN') b.className='run';
+    const on=e=>{ e.preventDefault(); if(k==='RUN'){ fl.run=!fl.run; syncRun(); return; } fl.pad.add(k); b.classList.add('active'); };
+    const off=e=>{ e.preventDefault(); if(k==='RUN') return; fl.pad.delete(k); b.classList.remove('active'); };
+    b.addEventListener('pointerdown',on); b.addEventListener('pointerup',off); b.addEventListener('pointerleave',off); b.addEventListener('pointercancel',off);
+    pad.appendChild(b);
+  });
+  document.getElementById('m4').onclick=()=>{ fl.mode='topdown4'; syncMode(); };
+  document.getElementById('m8').onclick=()=>{ fl.mode='iso8'; syncMode(); };
+  document.getElementById('runT').onclick=()=>{ fl.run=!fl.run; syncRun(); };
+  const map={w:'N',arrowup:'N',s:'S',arrowdown:'S',a:'W',arrowleft:'W',d:'E',arrowright:'E'};
+  addEventListener('keydown',e=>{ if(!document.getElementById('v-walk').classList.contains('on')) return; const k=e.key.toLowerCase(); if(map[k]){ fl.keys.add(map[k]); e.preventDefault(); } if(e.key==='Shift') fl.shift=true; });
+  addEventListener('keyup',e=>{ const k=e.key.toLowerCase(); if(map[k]) fl.keys.delete(map[k]); if(e.key==='Shift') fl.shift=false; });
+  addEventListener('blur',()=>{ fl.keys.clear(); fl.pad.clear(); fl.shift=false; });
+  syncMode();
+}
+function syncMode(){ document.getElementById('m4').classList.toggle('on',fl.mode==='topdown4'); document.getElementById('m8').classList.toggle('on',fl.mode==='iso8'); if(fl.mode==='topdown4' && !DIRS4.includes(fl.dir)) fl.dir='S'; }
+function syncRun(){ document.getElementById('runT').textContent='跑步：'+(fl.run?'開':'關'); document.getElementById('runT').classList.toggle('on',fl.run); document.querySelector('#pad .run').classList.toggle('active',fl.run); }
+function placeHero(){ const F=document.getElementById('field').getBoundingClientRect(); if(!fl.placed||fl.x>F.width||fl.y>F.height){ fl.x=F.width/2; fl.y=F.height/2; fl.placed=true; } }
+function fieldTick(dt){
+  if(!man || !document.getElementById('v-walk').classList.contains('on')) return;
+  const F=document.getElementById('field').getBoundingClientRect();
+  let vx=0, vy=0;
+  const all=new Set([...fl.keys]);
+  fl.pad.forEach(k=>{ if(k.includes('N')) all.add('N'); if(k.includes('S')) all.add('S'); if(k.includes('E')) all.add('E'); if(k.includes('W')) all.add('W'); });
+  if(all.has('N')) vy-=1; if(all.has('S')) vy+=1; if(all.has('W')) vx-=1; if(all.has('E')) vx+=1;
+  const moving = vx||vy; const running = moving && (fl.run||fl.shift);
+  if(moving){
+    if(fl.mode==='topdown4'){ fl.dir = Math.abs(vx)>Math.abs(vy) ? (vx>0?'E':'W') : (vy>0?'S':'N'); if(vx&&vy){ /* 斜走時保留最後方向優先垂直 */ fl.dir = vy>0?'S':'N'; } }
+    else { fl.dir = (vy<0?'N':vy>0?'S':'') + (vx>0?'E':vx<0?'W':''); }
+    const len=Math.hypot(vx,vy); const sp=SPEED*(running?2:1);
+    fl.x=Math.max(20,Math.min(F.width-20, fl.x+vx/len*sp*dt)); fl.y=Math.max(40,Math.min(F.height-8, fl.y+vy/len*sp*dt));
+  }
+  const cycle = moving ? (running?'run':'walk') : 'idle';
+  fl.acc+=dt; const fps = cycle==='run'?14:cycle==='walk'?10:6; while(fl.acc>1/fps){ fl.acc-=1/fps; fl.f++; }
+  const sh=sheetFor(fl.mode, cycle, fl.dir); const im=sh&&img(sh.src);
+  const cv=document.getElementById('hero'); const size=64*SCALE;
+  if(cv.width!==size){ cv.width=size; cv.height=size; }
+  cv.style.left=(fl.x-size/2)+'px'; cv.style.top=(fl.y-size*0.92)+'px'; cv.style.zIndex=Math.round(fl.y);
+  const sd=document.getElementById('shadow'); sd.style.width=(size*0.36)+'px'; sd.style.height=(size*0.09)+'px'; sd.style.left=(fl.x-size*0.18)+'px'; sd.style.top=(fl.y-size*0.07)+'px';
+  const ctx=cv.getContext('2d'); ctx.clearRect(0,0,size,size); ctx.imageSmoothingEnabled=false;
+  if(im&&im.complete&&im.naturalWidth){ ctx.save(); if(sh.flip){ ctx.translate(size,0); ctx.scale(-1,1); } ctx.drawImage(im,(fl.f%8)*64,0,64,64,0,0,size,size); ctx.restore(); }
+}
+</script>
+</body>
+</html>
